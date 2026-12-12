@@ -21,6 +21,10 @@ tasks.register('devServer', JavaExec) {
     classpath = sourceSets.main.runtimeClasspath
     mainClass = 'com.ftpserver.core.DevServerKt'
     standardInput = System.in
-    args = project.findProperty('devRoot') ? project.file(project.property('devRoot')).absolutePath : "${buildDir}/devroot"
-    if (project.hasProperty('devPort')) args += ["${project.property('devPort')}"]
+    def rootPath = project.findProperty('devRoot')
+            ? project.file(project.property('devRoot')).absolutePath
+            : new File(project.layout.buildDirectory.get().asFile, 'devroot').absolutePath
+    def argv = [rootPath]
+    if (project.hasProperty('devPort')) argv << "${project.property('devPort')}"
+    setArgs(argv)
 }
