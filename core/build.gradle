@@ -1,0 +1,26 @@
+plugins {
+    id 'org.jetbrains.kotlin.jvm'
+}
+
+java {
+    sourceCompatibility = JavaVersion.VERSION_17
+    targetCompatibility = JavaVersion.VERSION_17
+}
+
+kotlin {
+    jvmToolchain(17)
+}
+
+dependencies {
+    testImplementation 'junit:junit:4.13.2'
+}
+
+tasks.register('devServer', JavaExec) {
+    group = 'verification'
+    description = 'Runs the FTP core as a plain JVM server for manual protocol testing.'
+    classpath = sourceSets.main.runtimeClasspath
+    mainClass = 'com.ftpserver.core.DevServerKt'
+    standardInput = System.in
+    args = project.findProperty('devRoot') ? project.file(project.property('devRoot')).absolutePath : "${buildDir}/devroot"
+    if (project.hasProperty('devPort')) args += ["${project.property('devPort')}"]
+}
