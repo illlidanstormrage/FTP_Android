@@ -41,6 +41,7 @@ internal class FtpSession(
         try {
             control.soTimeout = config.idleTimeoutMs
             control.tcpNoDelay = true
+            control.keepAlive = true
             reply(220, "FTP Server ready")
             while (!closed) {
                 val line = try {
@@ -632,6 +633,7 @@ internal class FtpSession(
                 listener.accept().apply {
                     soTimeout = DATA_IDLE_TIMEOUT
                     tcpNoDelay = true
+                    keepAlive = true
                 }
             } catch (e: Exception) {
                 null
@@ -645,6 +647,7 @@ internal class FtpSession(
                     connect(target, ACTIVE_CONNECT_TIMEOUT)
                     soTimeout = DATA_IDLE_TIMEOUT
                     tcpNoDelay = true
+                    keepAlive = true
                 }
             } catch (e: Exception) {
                 null
@@ -707,7 +710,7 @@ internal class FtpSession(
 
     private companion object {
         const val BUFFER_SIZE = 65536
-        const val PASSIVE_ACCEPT_TIMEOUT = 20000
+        const val PASSIVE_ACCEPT_TIMEOUT = 60000
         const val ACTIVE_CONNECT_TIMEOUT = 10000
         const val DATA_IDLE_TIMEOUT = 60000
     }

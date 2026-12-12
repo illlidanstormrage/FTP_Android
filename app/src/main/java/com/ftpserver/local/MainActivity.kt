@@ -35,6 +35,7 @@ class MainActivity : ComponentActivity() {
                     onOpenStorageSettings = ::openStorageSettings,
                     onRequestNotification = ::requestNotificationPermission,
                     onOpenBatterySettings = ::openBatterySettings,
+                    onOpenKeepAwake = ::openKeepAwake,
                 )
             }
         }
@@ -80,8 +81,14 @@ class MainActivity : ComponentActivity() {
         }
     }
 
-    private fun openBatterySettings() {
-        try {
+    private fun openKeepAwake() {
+        if (!ServerStatus.state.value.running && !ServerStatus.state.value.starting) {
+            startServer()
+        }
+        startActivity(Intent(this, KeepAwakeActivity::class.java))
+    }
+
+    private fun openBatterySettings() {        try {
             startActivity(
                 Intent(
                     Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS,

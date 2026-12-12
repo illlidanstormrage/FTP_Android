@@ -86,6 +86,7 @@ fun MainScreen(
     onOpenStorageSettings: () -> Unit,
     onRequestNotification: () -> Unit,
     onOpenBatterySettings: () -> Unit,
+    onOpenKeepAwake: () -> Unit,
 ) {
     val context = LocalContext.current
     val settings by AppPrefs.settings.collectAsStateWithLifecycle()
@@ -163,6 +164,7 @@ fun MainScreen(
                 running = status.running,
                 onPickRoot = { pickerOpen = true },
                 onOpenBattery = onOpenBatterySettings,
+                onOpenKeepAwake = onOpenKeepAwake,
             )
 
             Spacer(Modifier.height(14.dp))
@@ -445,6 +447,7 @@ private fun SettingsCard(
     running: Boolean,
     onPickRoot: () -> Unit,
     onOpenBattery: () -> Unit,
+    onOpenKeepAwake: () -> Unit,
 ) {
     SectionCard(
         title = "设置",
@@ -536,6 +539,12 @@ private fun SettingsCard(
             subtitle = "部分机型熄屏后会断开 Wi-Fi，开启后屏幕调暗但不关闭",
             checked = settings.keepScreenOn,
             onCheckedChange = { AppPrefs.setKeepScreenOn(it) },
+        )
+        ClickRow(
+            title = "熄屏保活",
+            value = "进入",
+            subtitle = "屏幕变黑但不锁屏，Wi-Fi 不断，适合投屏看片时防止卡顿",
+            onClick = onOpenKeepAwake,
         )
         ClickRow(
             title = "电池优化",

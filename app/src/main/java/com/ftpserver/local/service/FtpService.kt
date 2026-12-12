@@ -42,7 +42,7 @@ class FtpService : Service(), FtpServerListener {
         private const val ACTION_STOP = "com.ftpserver.local.action.STOP"
         private const val CHANNEL_ID = "ftp_service"
         private const val NOTIFICATION_ID = 2121
-        private const val MAX_CONNECTIONS = 8
+        private const val MAX_CONNECTIONS = 16
 
         fun start(context: Context) {
             val intent = Intent(context, FtpService::class.java).setAction(ACTION_START)
