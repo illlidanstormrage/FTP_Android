@@ -59,9 +59,13 @@ class FtpTileService : TileService() {
 
     private fun refreshTile() {
         val tile = qsTile ?: return
-        val state = ServerStatus.state.value
-        tile.state = if (state.running) Tile.STATE_ACTIVE else Tile.STATE_INACTIVE
-        tile.label = getString(if (state.running) R.string.tile_on else R.string.tile_off)
+        val running = ServerStatus.states.value.count { it.value.running }
+        tile.state = if (running > 0) Tile.STATE_ACTIVE else Tile.STATE_INACTIVE
+        tile.label = if (running > 0) {
+            getString(R.string.tile_on_count, running)
+        } else {
+            getString(R.string.tile_off)
+        }
         tile.icon = Icon.createWithResource(this, R.drawable.ic_stat_ftp)
         tile.updateTile()
     }

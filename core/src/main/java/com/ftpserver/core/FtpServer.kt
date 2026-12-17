@@ -14,7 +14,7 @@ class FtpServer(
     val listener: FtpServerListener = object : FtpServerListener {},
 ) {
 
-    val vfs: Vfs = Vfs(config.rootDir, config.readOnly)
+    val vfs: Vfs = Vfs(config.rootDir, config.permissions.readOnly)
 
     private val uploaded = AtomicLong(0)
     private val downloaded = AtomicLong(0)

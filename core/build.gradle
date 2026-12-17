@@ -26,5 +26,9 @@ tasks.register('devServer', JavaExec) {
             : new File(project.layout.buildDirectory.get().asFile, 'devroot').absolutePath
     def argv = [rootPath]
     if (project.hasProperty('devPort')) argv << "${project.property('devPort')}"
+    if (project.hasProperty('devReadOnly')) argv << "${project.property('devReadOnly')}"
+    if (project.hasProperty('devExtra')) {
+        argv.addAll(project.property('devExtra').toString().split(';').findAll { it })
+    }
     setArgs(argv)
 }

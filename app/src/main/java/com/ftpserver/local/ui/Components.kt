@@ -125,6 +125,8 @@ fun InfoRow(
     label: String,
     value: String,
     mono: Boolean = false,
+    labelColor: Color = MaterialTheme.colorScheme.onSurfaceVariant,
+    valueColor: Color = MaterialTheme.colorScheme.onSurface,
     trailing: (@Composable () -> Unit)? = null,
 ) {
     Row(
@@ -134,14 +136,14 @@ fun InfoRow(
         Text(
             text = label,
             style = MaterialTheme.typography.bodyMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            color = labelColor,
             modifier = Modifier.width(76.dp),
         )
         Text(
             text = value,
             style = MaterialTheme.typography.bodyMedium,
             fontFamily = if (mono) FontFamily.Monospace else FontFamily.Default,
-            color = MaterialTheme.colorScheme.onSurface,
+            color = valueColor,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
             modifier = Modifier.weight(1f),
@@ -155,6 +157,7 @@ fun SwitchRow(
     title: String,
     checked: Boolean,
     subtitle: String? = null,
+    enabled: Boolean = true,
     onCheckedChange: (Boolean) -> Unit,
 ) {
     Row(
@@ -162,16 +165,24 @@ fun SwitchRow(
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Column(Modifier.weight(1f)) {
-            Text(title, style = MaterialTheme.typography.bodyLarge)
+            Text(
+                title,
+                style = MaterialTheme.typography.bodyLarge,
+                color = if (enabled) {
+                    MaterialTheme.colorScheme.onSurface
+                } else {
+                    MaterialTheme.colorScheme.onSurface.copy(alpha = 0.38f)
+                },
+            )
             if (subtitle != null) {
                 Text(
                     subtitle,
                     style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = if (enabled) 1f else 0.5f),
                 )
             }
         }
-        Switch(checked = checked, onCheckedChange = onCheckedChange)
+        Switch(checked = checked, onCheckedChange = onCheckedChange, enabled = enabled)
     }
 }
 
@@ -211,12 +222,16 @@ fun ClickRow(
 }
 
 @Composable
-fun CopyButton(text: String, onCopy: (String) -> Unit) {
+fun CopyButton(
+    text: String,
+    onCopy: (String) -> Unit,
+    tint: Color = MaterialTheme.colorScheme.primary,
+) {
     IconButton(onClick = { onCopy(text) }) {
         Icon(
             Icons.Rounded.ContentCopy,
             contentDescription = "复制",
-            tint = MaterialTheme.colorScheme.primary,
+            tint = tint,
             modifier = Modifier.size(18.dp),
         )
     }
@@ -226,6 +241,9 @@ fun CopyButton(text: String, onCopy: (String) -> Unit) {
 fun PasswordRow(
     password: String,
     onCopy: (String) -> Unit,
+    labelColor: Color = MaterialTheme.colorScheme.onSurfaceVariant,
+    valueColor: Color = MaterialTheme.colorScheme.onSurface,
+    iconColor: Color = MaterialTheme.colorScheme.onSurfaceVariant,
 ) {
     var visible by remember { mutableStateOf(false) }
     Row(
@@ -235,13 +253,14 @@ fun PasswordRow(
         Text(
             text = "密码",
             style = MaterialTheme.typography.bodyMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            color = labelColor,
             modifier = Modifier.width(76.dp),
         )
         Text(
             text = if (visible) password else "•".repeat(password.length.coerceAtLeast(4)),
             style = MaterialTheme.typography.bodyMedium,
             fontFamily = FontFamily.Monospace,
+            color = valueColor,
             modifier = Modifier.weight(1f),
         )
         IconButton(onClick = { visible = !visible }) {
@@ -249,36 +268,11 @@ fun PasswordRow(
                 if (visible) Icons.Rounded.VisibilityOff else Icons.Rounded.Visibility,
                 contentDescription = "显示密码",
                 modifier = Modifier.size(18.dp),
-                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                tint = iconColor,
             )
         }
         CopyButton(password, onCopy)
     }
-}
-
-@Composable
-fun PortField(
-    port: Int,
-    onPortChange: (Int) -> Unit,
-) {
-    var text by remember { mutableStateOf(port.toString()) }
-    val valid = text.toIntOrNull()?.let { it in 1024..65535 } == true
-    androidx.compose.material3.OutlinedTextField(
-        value = text,
-        onValueChange = { raw ->
-            val digits = raw.filter { it.isDigit() }.take(5)
-            text = digits
-            digits.toIntOrNull()?.let { if (it in 1024..65535) onPortChange(it) }
-        },
-        label = { Text("端口") },
-        singleLine = true,
-        isError = !valid,
-        supportingText = {
-            Text(if (valid) "1024 - 65535，非 root 无法使用 21" else "端口需在 1024 - 65535 之间")
-        },
-        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-        modifier = Modifier.fillMaxWidth(),
-    )
 }
 
 @Composable

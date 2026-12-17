@@ -30,8 +30,6 @@ class MainActivity : ComponentActivity() {
         setContent {
             FtpServerTheme {
                 MainScreen(
-                    onStart = ::startServer,
-                    onStop = { FtpService.stop(this) },
                     onOpenStorageSettings = ::openStorageSettings,
                     onRequestNotification = ::requestNotificationPermission,
                     onOpenBatterySettings = ::openBatterySettings,
@@ -46,7 +44,7 @@ class MainActivity : ComponentActivity() {
             openStorageSettings()
             return
         }
-        ServerStatus.update { it.copy(starting = true, error = null) }
+        ServerStatus.beginStart()
         FtpService.start(this)
     }
 

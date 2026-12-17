@@ -5,14 +5,14 @@ import android.content.Context
 import android.content.Intent
 import android.os.Build
 import android.os.Environment
-import com.ftpserver.local.data.AppPrefs
+import com.ftpserver.local.data.AppSettingsStore
 
 class BootReceiver : BroadcastReceiver() {
 
     override fun onReceive(context: Context, intent: Intent) {
         if (intent.action != Intent.ACTION_BOOT_COMPLETED && intent.action != Intent.ACTION_MY_PACKAGE_REPLACED) return
         val settings = try {
-            AppPrefs.current()
+            AppSettingsStore.current()
         } catch (e: Exception) {
             return
         }

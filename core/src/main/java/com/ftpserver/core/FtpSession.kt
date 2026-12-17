@@ -328,6 +328,7 @@ internal class FtpSession(
 
     private fun doList(arg: String, namesOnly: Boolean) {
         if (!requireAuth()) return
+        if (!config.permissions.list) return reply(550, "Permission denied")
         val virtual = vfs.normalize(cwd, listPath(arg)) ?: return reply(550, "Invalid path")
         val target = vfs.resolve(virtual) ?: return reply(550, "Access denied")
         if (!target.exists()) return reply(550, "No such file or directory")
@@ -349,7 +350,7 @@ internal class FtpSession(
             data.use { socket ->
                 val writer = BufferedOutputStream(socket.getOutputStream(), 16384)
                 for (item in items) {
-                    val line = if (namesOnly) item.name else ListFormatter.unixLine(item, item.name, !config.readOnly)
+                    val line = if (namesOnly) item.name else ListFormatter.unixLine(item, item.name, config.permissions)
                     val bytes = (line + "\r\n").toByteArray(Charsets.UTF_8)
                     writer.write(bytes)
                     written += bytes.size
@@ -366,6 +367,7 @@ internal class FtpSession(
 
     private fun doMlsd(arg: String) {
         if (!requireAuth()) return
+        if (!config.permissions.list) return reply(550, "Permission denied")
         val virtual = vfs.normalize(cwd, listPath(arg)) ?: return reply(550, "Invalid path")
         val target = vfs.resolve(virtual) ?: return reply(550, "Access denied")
         if (!target.isDirectory) return reply(550, "Not a directory")
@@ -382,12 +384,11 @@ internal class FtpSession(
         try {
             data.use { socket ->
                 val writer = BufferedOutputStream(socket.getOutputStream(), 16384)
-                val writable = !config.readOnly
                 val header = listOf(
-                    ListFormatter.mlsdLine(target, ".", "cdir", writable),
-                    ListFormatter.mlsdLine(target.parentFile ?: target, "..", "pdir", writable),
+                    ListFormatter.mlsdLine(target, ".", "cdir", config.permissions),
+                    ListFormatter.mlsdLine(target.parentFile ?: target, "..", "pdir", config.permissions),
                 )
-                for (line in header + items.map { ListFormatter.mlsdLine(it, it.name, if (it.isDirectory) "dir" else "file", writable) }) {
+                for (line in header + items.map { ListFormatter.mlsdLine(it, it.name, if (it.isDirectory) "dir" else "file", config.permissions) }) {
                     val bytes = (line + "\r\n").toByteArray(Charsets.UTF_8)
                     writer.write(bytes)
                     written += bytes.size
@@ -404,18 +405,20 @@ internal class FtpSession(
 
     private fun doMlst(arg: String) {
         if (!requireAuth()) return
+        if (!config.permissions.list) return reply(550, "Permission denied")
         val virtual = vfs.normalize(cwd, unquote(arg).ifBlank { "." }) ?: return reply(550, "Invalid path")
         val file = vfs.resolve(virtual) ?: return reply(550, "Access denied")
         if (!file.exists()) return reply(550, "No such file or directory")
 
         val type = if (file.isDirectory) "dir" else "file"
         sendLine("250-Listing $virtual")
-        sendLine(" ${ListFormatter.mlsdLine(file, virtual, type, !config.readOnly)}")
+        sendLine(" ${ListFormatter.mlsdLine(file, virtual, type, config.permissions)}")
         sendLine("250 End")
     }
 
     private fun doRetr(arg: String) {
         if (!requireAuth()) return
+        if (!config.permissions.download) return reply(550, "Permission denied")
         if (arg.isBlank()) return reply(501, "File name required")
         val virtual = vfs.normalize(cwd, unquote(arg)) ?: return reply(550, "Invalid path")
         val file = vfs.resolve(virtual) ?: return reply(550, "Access denied")
@@ -458,16 +461,18 @@ internal class FtpSession(
     private fun doStore(arg: String, append: Boolean) {
         if (!requireAuth()) return
         if (arg.isBlank()) return reply(501, "File name required")
-        if (config.readOnly) return reply(550, "Server is read-only")
+        val offset = if (append) -1L else restOffset
+        restOffset = 0
+        if (!config.permissions.upload) return reply(550, "Permission denied")
         val virtual = vfs.normalize(cwd, unquote(arg)) ?: return reply(550, "Invalid path")
         val file = vfs.resolve(virtual) ?: return reply(550, "Access denied")
         if (file.isDirectory) return reply(550, "Is a directory")
+        if (offset == 0L && file.exists() && !config.permissions.canOverwrite) {
+            return reply(553, "File exists; overwrite not permitted")
+        }
         val parent = file.parentFile
         if (parent == null || !parent.isDirectory) return reply(550, "No such directory")
         if (!hasDataChannel()) return reply(425, "Use PORT or PASV first")
-
-        val offset = if (append) -1L else restOffset
-        restOffset = 0
 
         reply(150, "Ok to send data")
         val data = openDataChannel() ?: return reply(425, "Cannot open data connection")
@@ -510,6 +515,7 @@ internal class FtpSession(
 
     private fun doSize(arg: String) {
         if (!requireAuth()) return
+        if (!config.permissions.download) return reply(550, "Permission denied")
         if (arg.isBlank()) return reply(501, "File name required")
         val virtual = vfs.normalize(cwd, unquote(arg)) ?: return reply(550, "Invalid path")
         val file = vfs.resolve(virtual) ?: return reply(550, "Access denied")
@@ -526,7 +532,7 @@ internal class FtpSession(
         if (!file.exists()) return reply(550, "No such file or directory")
 
         if (tokens.size > 1) {
-            if (config.readOnly) return reply(550, "Server is read-only")
+            if (!config.permissions.setTime) return reply(550, "Permission denied")
             val millis = parseTimestamp(tokens[1]) ?: return reply(501, "Invalid timestamp")
             if (!file.setLastModified(millis)) return reply(550, "Cannot set modification time")
             return reply(213, ListFormatter.formatModify(file.lastModified()))
@@ -537,7 +543,7 @@ internal class FtpSession(
     private fun doDele(arg: String) {
         if (!requireAuth()) return
         if (arg.isBlank()) return reply(501, "File name required")
-        if (config.readOnly) return reply(550, "Server is read-only")
+        if (!config.permissions.deleteFile) return reply(550, "Permission denied")
         val virtual = vfs.normalize(cwd, unquote(arg)) ?: return reply(550, "Invalid path")
         if (virtual == "/") return reply(550, "Cannot delete the root directory")
         val file = vfs.resolve(virtual) ?: return reply(550, "Access denied")
@@ -548,7 +554,7 @@ internal class FtpSession(
     private fun doMkd(arg: String) {
         if (!requireAuth()) return
         if (arg.isBlank()) return reply(501, "Directory name required")
-        if (config.readOnly) return reply(550, "Server is read-only")
+        if (!config.permissions.createDir) return reply(550, "Permission denied")
         val virtual = vfs.normalize(cwd, unquote(arg)) ?: return reply(550, "Invalid path")
         if (virtual == "/") return reply(550, "Directory already exists")
         val file = vfs.resolve(virtual) ?: return reply(550, "Access denied")
@@ -559,7 +565,7 @@ internal class FtpSession(
     private fun doRmd(arg: String) {
         if (!requireAuth()) return
         if (arg.isBlank()) return reply(501, "Directory name required")
-        if (config.readOnly) return reply(550, "Server is read-only")
+        if (!config.permissions.deleteDir) return reply(550, "Permission denied")
         val virtual = vfs.normalize(cwd, unquote(arg)) ?: return reply(550, "Invalid path")
         if (virtual == "/") return reply(550, "Cannot remove the root directory")
         val file = vfs.resolve(virtual) ?: return reply(550, "Access denied")
@@ -570,7 +576,7 @@ internal class FtpSession(
     private fun doRnfr(arg: String) {
         if (!requireAuth()) return
         if (arg.isBlank()) return reply(501, "File name required")
-        if (config.readOnly) return reply(550, "Server is read-only")
+        if (!config.permissions.rename) return reply(550, "Permission denied")
         val virtual = vfs.normalize(cwd, unquote(arg)) ?: return reply(550, "Invalid path")
         val file = vfs.resolve(virtual) ?: return reply(550, "Access denied")
         if (!file.exists()) return reply(550, "No such file or directory")
@@ -584,7 +590,7 @@ internal class FtpSession(
         if (source == null) return reply(503, "Send RNFR first")
         renameFrom = null
         if (arg.isBlank()) return reply(501, "File name required")
-        if (config.readOnly) return reply(550, "Server is read-only")
+        if (!config.permissions.rename) return reply(550, "Permission denied")
         val virtual = vfs.normalize(cwd, unquote(arg)) ?: return reply(550, "Invalid path")
         val target = vfs.resolve(virtual) ?: return reply(550, "Access denied")
         if (target.exists()) return reply(550, "Target already exists")
@@ -601,6 +607,7 @@ internal class FtpSession(
             return
         }
         if (!requireAuth()) return
+        if (!config.permissions.list) return reply(550, "Permission denied")
         val virtual = vfs.normalize(cwd, listPath(arg)) ?: return reply(550, "Invalid path")
         val target = vfs.resolve(virtual) ?: return reply(550, "Access denied")
         if (!target.exists()) return reply(550, "No such file or directory")
@@ -610,7 +617,7 @@ internal class FtpSession(
             listOf(target)
         }
         sendLine("213-Status of ${quote(virtual)}")
-        for (item in items) sendLine(" ${ListFormatter.unixLine(item, item.name, !config.readOnly)}")
+        for (item in items) sendLine(" ${ListFormatter.unixLine(item, item.name, config.permissions)}")
         sendLine("213 End")
     }
 

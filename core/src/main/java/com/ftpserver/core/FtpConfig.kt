@@ -9,11 +9,34 @@ data class FtpConfig(
     val username: String = "ftp",
     val password: String = "ftp",
     val allowAnonymous: Boolean = false,
-    val readOnly: Boolean = false,
+    val permissions: FtpPermissions = FtpPermissions.FullAccess,
     val maxConnections: Int = 8,
     val bindAddress: InetAddress? = null,
     val idleTimeoutMs: Int = 300_000,
-)
+) {
+
+    constructor(
+        rootDir: File,
+        port: Int = 2121,
+        username: String = "ftp",
+        password: String = "ftp",
+        allowAnonymous: Boolean = false,
+        readOnly: Boolean,
+        maxConnections: Int = 8,
+        bindAddress: InetAddress? = null,
+        idleTimeoutMs: Int = 300_000,
+    ) : this(
+        rootDir = rootDir,
+        port = port,
+        username = username,
+        password = password,
+        allowAnonymous = allowAnonymous,
+        permissions = FtpPermissions.fromLegacyReadOnly(readOnly),
+        maxConnections = maxConnections,
+        bindAddress = bindAddress,
+        idleTimeoutMs = idleTimeoutMs,
+    )
+}
 
 enum class FtpLogLevel { INFO, WARN, ERROR }
 

@@ -28,30 +28,54 @@ object ListFormatter {
 
     fun formatModify(millis: Long): String = mdtmTime.get()!!.format(Date(millis))
 
-    fun unixLine(file: File, name: String, writable: Boolean): String {
+    fun unixLine(file: File, name: String, permissions: FtpPermissions): String {
         val directory = file.isDirectory
-        val permissions = when {
-            directory && writable -> "drwxr-xr-x"
-            directory -> "dr-xr-xr-x"
-            writable -> "-rw-r--r--"
-            else -> "-r--r--r--"
+        val readable = if (directory) permissions.list else permissions.download
+        val writable = if (directory) permissions.canWriteDirectory else permissions.upload
+        val executable = directory
+        val mode = buildString {
+            append(if (directory) 'd' else '-')
+            append(if (readable) 'r' else '-')
+            append(if (writable) 'w' else '-')
+            append(if (executable) 'x' else '-')
+            append(if (readable) 'r' else '-')
+            append('-')
+            append(if (executable) 'x' else '-')
+            append(if (readable) 'r' else '-')
+            append('-')
+            append(if (executable) 'x' else '-')
         }
         val size = if (directory) 0L else file.length()
         val stamp = listTime(file.lastModified())
         val safeName = name.replace("\r", "").replace("\n", "")
-        return String.format(Locale.US, "%s %3d %-8s %-8s %12d %s %s", permissions, 1, "ftp", "ftp", size, stamp, safeName)
+        return String.format(Locale.US, "%s %3d %-8s %-8s %12d %s %s", mode, 1, "ftp", "ftp", size, stamp, safeName)
     }
 
-    fun mlsdLine(file: File, name: String, type: String, writable: Boolean): String {
+    fun mlsdLine(file: File, name: String, type: String, permissions: FtpPermissions): String {
         val size = if (file.isDirectory) 0L else file.length()
         val modify = formatModify(file.lastModified())
-        val perm = if (file.isDirectory) {
-            if (writable) "elcmp" else "el"
-        } else {
-            if (writable) "rw" else "r"
-        }
+        val perm = if (file.isDirectory) directoryPerm(permissions) else filePerm(permissions)
         val safeName = name.replace("\r", "").replace("\n", "")
         return "type=$type;size=$size;modify=$modify;perm=$perm; $safeName"
+    }
+
+    private fun filePerm(permissions: FtpPermissions): String = buildString {
+        if (permissions.download) append('r')
+        if (permissions.upload) append('w')
+        if (permissions.upload) append('a')
+        if (permissions.deleteFile) append('d')
+        if (permissions.rename) append('f')
+    }
+
+    private fun directoryPerm(permissions: FtpPermissions): String = buildString {
+        append('e')
+        if (permissions.list) append('l')
+        if (permissions.upload) append('c')
+        if (permissions.upload) append('w')
+        if (permissions.createDir) append('m')
+        if (permissions.deleteFile) append('p')
+        if (permissions.deleteDir) append('d')
+        if (permissions.rename) append('f')
     }
 
     private fun listTime(millis: Long): String {

@@ -5,34 +5,36 @@
 不需要 root，不需要服务器，不依赖任何第三方 FTP 库。整套协议引擎是纯 JVM 的 Kotlin 实现，APK 约 10 MB。
 
 <p>
-  <img src="docs/screenshots/main.png" width="270" alt="主界面">
-  <img src="docs/screenshots/settings.png" width="270" alt="设置页">
+  <img src="docs/screenshots/home.png" width="270" alt="共享列表与总开关">
+  <img src="docs/screenshots/edit.png" width="270" alt="单条共享的权限设置">
   <img src="docs/screenshots/keepawake.png" width="270" alt="熄屏保活模式">
 </p>
 
 ## 功能
 
-- **一键启停**：主界面一个大按钮，通知栏和下拉快捷设置磁贴也能直接开关
+- **多端口并存**：一个共享 = 一套端口 / 目录 / 账号 / 权限，最多 8 个共享同时在跑，互不影响
+- **权限细分**：浏览、下载、上传、覆盖、删文件、建目录、删目录、改名、改时间共 9 个开关，另给「只读 / 投递区 / 完全控制」三个预设一键套用
+- **一键启停**：主界面有总开关，每张共享卡片也有独立开关；通知栏和下拉快捷设置磁贴控制全部
 - **熄屏保活**：屏幕变黑但不锁屏，Wi-Fi 不断、服务照常跑，投屏看片时不卡顿（见下方「已知限制」）
-- **账号认证**：默认用户名 `ftp`，首次启动自动生成 6 位随机密码，可在界面里改；也支持匿名登录
-- **只读模式**：打开后所有写操作（上传、删除、改名、建目录）一律拒绝，适合只往外拷文件的场景
-- **自定义根目录**：默认整个 `/sdcard`，也可以限定到某个子目录
-- **自定义端口**：默认 `2121`，可改成 1024–65535 内任意值
-- **实时状态**：显示所有网卡 IP、端口、当前连接数、传输速率
-- **实时日志**：每条命令和连接事件都能在界面上看到，排查连不上的问题很方便
+- **账号认证**：每个共享独立用户名密码，首次创建自动生成 6 位随机密码，也可单独开启匿名登录
+- **自定义根目录**：默认整个 `/sdcard`，也可以给每个共享限定到不同子目录
+- **自定义端口**：默认 `2121`，新建时自动分配下一个空闲端口，可改成 1024–65535 内任意值
+- **实时状态**：每个共享单独显示连接数、传输量，失败项在自己的卡片上标红并给出原因
+- **实时日志**：每条命令带端口前缀（`[2121] ...`），多端口混跑时也能分清来源
 - **中文文件名**：全链路 UTF-8，`LIST` 输出带 UTF-8 提示，同时兼容 GBK 编码的旧客户端
 - **断点续传**：`REST` 支持，大文件传输中断后可以接着传
-- **开机自启**：可选，开机后自动拉起服务
+- **开机自启**：可选，开机后自动拉起所有启用的共享
 - **深色模式**：跟随系统
 
 ## 快速使用
 
 1. 安装 APK，打开应用
 2. 首次会提示授予「所有文件访问」权限，点进去手动打开（Android 11+ 必须，无法用弹窗授权）
-3. 点「启动服务」
-4. 界面上会显示形如 `192.168.1.100:2121` 的地址
-5. 电脑资源管理器地址栏输入 `ftp://192.168.1.100:2121`，或用 FileZilla 填地址、端口、用户名、密码
-6. 密码在「连接信息」卡片里，点眼睛图标显示、点复制图标直接复制
+3. 点「启动全部」
+4. 每张卡片会显示形如 `ftp://192.168.1.100:2121` 的地址、账号和密码
+5. 电脑资源管理器地址栏输入这个地址，或用 FileZilla 填地址、端口、用户名、密码
+6. 点卡片进入编辑页可以改端口、根目录、账号、权限和连接数；卡片右侧开关单独启停这一个共享
+7. 底部「添加共享」再开一个端口，指向别的目录、用别的账号
 
 > 手机和电脑必须连同一个 Wi-Fi / 热点。
 
@@ -41,6 +43,8 @@
 ```
 core/                          纯 JVM 模块，零运行时依赖，可脱离 Android 单测
   FtpServer.kt                 监听、连接配额、统计
+  FtpServerManager.kt          多实例启停、单实例重启、聚合统计
+  FtpPermissions.kt            单命令权限位（列表/下载/上传/覆盖/删除/改名…）
   FtpSession.kt                命令状态机、数据通道、上下行
   Vfs.kt                       虚拟路径沙箱（clamp + canonicalPath 防逃逸）
   ListFormatter.kt             LIST(Unix) / MLSD 两种列表格式
@@ -49,12 +53,21 @@ core/                          纯 JVM 模块，零运行时依赖，可脱离 A
   DevServer.kt                  在电脑上单独跑起服务，用于协议联调
 
 app/                           Android 层
-  service/FtpService.kt         前台服务（dataSync）、通知、WiFi/WakeLock
-  service/FtpTileService.kt     下拉快捷设置磁贴
+  service/FtpService.kt         前台服务（dataSync），管多实例启停、聚合通知、WiFi/WakeLock
+  service/FtpTileService.kt     下拉快捷设置磁贴（显示在线共享数，控制全部）
   service/BootReceiver.kt       开机自启
-  data/AppPrefs.kt              SharedPreferences + StateFlow
-  data/ServerStatus.kt          运行状态与日志
-  ui/MainScreen.kt              Compose 单页界面
+  data/ShareStore.kt            多共享配置（JSON 持久化，含老配置迁移）
+  data/ShareProfile.kt          单条共享配置与校验
+  data/ShareCodec.kt            共享配置的 JSON 编解码
+  data/ShareMigration.kt        单实例旧配置 → 多共享的迁移
+  data/ShareConfig.kt           单条共享 → core 的 FtpConfig
+  data/AppSettings.kt           全局开关（开机自启、屏幕常亮）
+  data/ServerStatus.kt          每个共享的运行状态 + 聚合视图 + 日志
+  ui/MainScreen.kt              共享列表 / 编辑页的切屏与状态
+  ui/HomeScreen.kt              共享卡片列表、总开关、全局设置
+  ui/ProfileEditScreen.kt       单条共享编辑页（账号、权限、目录）
+  ui/ProfileUi.kt               权限预设与标签
+  ui/Components.kt              通用卡片、行、目录选择、日志弹窗
 ```
 
 依赖注入、路由、数据库都没有——这个应用只有一屏状态，引入框架反而绕远路。
@@ -71,7 +84,7 @@ app/                           Android 层
 
 不支持 FTPS（TLS）。局域网内明文传输，不要用来在公网上暴露文件。
 
-限制：最多 16 个并发连接，空闲 5 分钟自动断开。
+限制：单个共享默认最多 8 个并发连接（可在 1–32 之间调），同一连接空闲 5 分钟自动断开。
 
 ## 构建
 
@@ -105,6 +118,15 @@ keytool -genkeypair -keystore keystore/ftpserver.jks -storetype JKS \
 ```
 
 然后任意 FTP 客户端连 `127.0.0.1:2121`，用户名 `ftp` / 密码 `ftp`。
+
+可以同时跑多个实例验证多端口行为，附加实例用 `路径:端口:只读` 描述，多个用分号分隔：
+
+```bash
+./gradlew :core:devServer -PdevPort=2121 \
+  -PdevExtra="build/devroot2:2122:true;build/devroot3:2123:false"
+```
+
+这样 2121 可读可写、2122 只读、2123 可读可写，各自服务不同目录。其中一个端口被占用时，其余实例照常启动。
 
 ## 权限说明
 
@@ -160,8 +182,10 @@ keytool -genkeypair -keystore keystore/ftpserver.jks -storetype JKS \
 
 - 服务只在局域网可用，没有做 TLS，密码和文件内容都是明文传输
 - 默认监听所有网卡（`0.0.0.0`），在公共 Wi-Fi 下请务必改一个强密码，或改用只读模式
+- 所有共享的账号密码存在同一份明文 SharedPreferences 里，改密码不会踢掉已建立的连接
 - 路径做了越界防护：所有请求都被 clamp 到根目录内，`../` 逃逸会被拒绝
 - 主动模式（`PORT`/`EPRT`）只允许回连控制连接同一个 IP，防止 FTP bounce 攻击
+- 同一目录可以被多个共享同时开放，其中一个可写就会影响另一个看到的文件
 
 ## License
 
